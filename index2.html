@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delhi-NCR AQI Policy Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            color: white;
+            padding: 24px;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 32px;
+            flex-wrap: wrap;
+            gap: 20px;
+        }
+
+        .header-left h1 {
+            font-size: 36px;
+            font-weight: 800;
+            margin-bottom: 4px;
+        }
+
+        .header-left p {
+            font-size: 16px;
+            color: rgba(255,255,255,0.7);
+        }
+
+        .aqi-display {
+            background: rgba(255,255,255,0.1);
+            padding: 16px 24px;
+            border-radius: 16px;
+            border: 1px solid rgba(255,255,255,0.2);
+            text-align: center;
+        }
+
+        .aqi-display p {
+            font-size: 14px;
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 4px;
+        }
+
+        .aqi-display h2 {
+            font-size: 48px;
+            font-weight: 900;
+        }
+
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 24px;
+        }
+
+        @media (max-width: 1024px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: rgba(255,255,255,0.05);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            padding: 24px;
+            border: 1px solid rgba(255,255,255,0.1);
+            margin-bottom: 24px;
+        }
+
+        .card-title {
+            font-size: 20px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .map-container {
+            position: relative;
+            height: 400px;
+            background: linear-gradient(135deg, rgba(100,116,139,0.2) 0%, rgba(71,85,105,0.2) 100%);
+            border-radius: 16px;
+            overflow: hidden;
+        }
+
+        .map-grid {
+            position: absolute;
+            inset: 0;
+            opacity: 0.2;
+            background-image: 
+                repeating-linear-gradient(0deg, transparent, transparent 39px, rgba(255,255,255,0.5) 39px, rgba(255,255,255,0.5) 40px),
+                repeating-linear-gradient(90deg, transparent, transparent 39px, rgba(255,255,255,0.5) 39px, rgba(255,255,255,0.5) 40px);
+        }
+
+        .zone-marker {
+            position: absolute;
+            transform: translate(-50%, -50%);
+        }
+
+        .zone-circle {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 0 20px rgba(0,0,0,0.5);
+            border: 3px solid rgba(255,255,255,0.3);
+            color: white;
+            font-size: 16px;
+            font-weight: 800;
+        }
+
+        .zone-label {
+            position: absolute;
+            top: 65px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0,0,0,0.8);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+            border: 1px solid rgba(255,255,255,0.2);
+        }
+
+        .chart-container {
+            position: relative;
+            height: 320px;
+        }
+
+        .control-group {
+            margin-bottom: 20px;
+        }
+
+        .control-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .control-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .control-value {
+            font-size: 18px;
+            font-weight: 700;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 8px;
+            border-radius: 4px;
+            outline: none;
+            cursor: pointer;
+            
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: white;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: white;
+            cursor: pointer;
+            border: none;
+        }
+
+        .impact-text {
+            font-size: 12px;
+            color: rgba(255,255,255,0.6);
+            margin-top: 4px;
+        }
+
+        .reset-btn {
+            background: rgba(239,68,68,0.2);
+            color: #ef4444;
+            border: 1px solid #ef4444;
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .reset-btn:hover {
+            background: rgba(239,68,68,0.3);
+        }
+
+        .impact-summary {
+            margin-top: 24px;
+            padding: 16px;
+            background: rgba(16,185,129,0.1);
+            border: 1px solid rgba(16,185,129,0.3);
+            border-radius: 12px;
+        }
+
+        .impact-summary h3 {
+            font-size: 16px;
+            font-weight: 700;
+            color: #10b981;
+            margin-bottom: 8px;
+        }
+
+        .impact-summary p {
+            color: white;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        .controls-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        
+        <div class="header">
+            <div class="header-left">
+                <h1>Delhi-NCR Air Quality Dashboard</h1>
+                <p>📍 Policy Intervention Simulator</p>
+            </div>
+            <div class="aqi-display">
+                <p>Current AQI</p>
+                <h2 id="currentAQI">287</h2>
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+           
+            <div>
+               
+                <div class="card">
+                    <div class="card-title">📍 Delhi-NCR Hotspots</div>
+                    <div class="map-container">
+                        <div class="map-grid"></div>
+                        <div class="zone-marker" id="zone1" style="left: 70%; top: 45%;">
+                            <div class="zone-circle">342</div>
+                            <div class="zone-label">Anand Vihar</div>
+                        </div>
+                        <div class="zone-marker" id="zone2" style="left: 25%; top: 55%;">
+                            <div class="zone-circle">265</div>
+                            <div class="zone-label">Dwarka</div>
+                        </div>
+                        <div class="zone-marker" id="zone3" style="left: 50%; top: 50%;">
+                            <div class="zone-circle">198</div>
+                            <div class="zone-label">CP</div>
+                        </div>
+                        <div class="zone-marker" id="zone4" style="left: 45%; top: 25%;">
+                            <div class="zone-circle">289</div>
+                            <div class="zone-label">Rohini</div>
+                        </div>
+                        <div class="zone-marker" id="zone5" style="left: 58%; top: 55%;">
+                            <div class="zone-circle">312</div>
+                            <div class="zone-label">ITO</div>
+                        </div>
+                    </div>
+                </div>
+
+               
+                <div class="card">
+                    <div class="card-title">📊 Source Breakdown</div>
+                    <div class="chart-container">
+                        <canvas id="pieChart"></canvas>
+                    </div>
+                </div>
+            </div>
+
+           
+            <div>
+               
+                <div class="card">
+                    <div class="card-title">📈 72-Hour AQI Forecast</div>
+                    <div class="chart-container">
+                        <canvas id="lineChart"></canvas>
+                    </div>
+                </div>
+
+               
+                <div class="card">
+                    <div class="controls-header">
+                        <div class="card-title">⚙️ Intervention Simulator</div>
+                        <button class="reset-btn" onclick="resetAll()">Reset All</button>
+                    </div>
+
+                  
+                    <div class="control-group">
+                        <div class="control-header">
+                            <div class="control-label">
+                                <span>🌾</span>
+                                <span>Stubble Burning</span>
+                            </div>
+                            <span class="control-value" style="color: #f59e0b;" id="stubbleValue">0%</span>
+                        </div>
+                        <input type="range" min="0" max="100" value="0" id="stubbleSlider" 
+                               style="background: rgba(245,158,11,0.3);" oninput="updateInterventions()">
+                        <div class="impact-text" id="stubbleImpact">Impact: -0 AQI</div>
+                    </div>
+
+                   
+                    <div class="control-group">
+                        <div class="control-header">
+                            <div class="control-label">
+                                <span>🚗</span>
+                                <span>Traffic Reduction</span>
+                            </div>
+                            <span class="control-value" style="color: #3b82f6;" id="trafficValue">0%</span>
+                        </div>
+                        <input type="range" min="0" max="100" value="0" id="trafficSlider" 
+                               style="background: rgba(59,130,246,0.3);" oninput="updateInterventions()">
+                        <div class="impact-text" id="trafficImpact">Impact: -0 AQI</div>
+                    </div>
+
+                    
+                    <div class="control-group">
+                        <div class="control-header">
+                            <div class="control-label">
+                                <span>🏭</span>
+                                <span>Industrial Control</span>
+                            </div>
+                            <span class="control-value" style="color: #9ca3af;" id="industryValue">0%</span>
+                        </div>
+                        <input type="range" min="0" max="100" value="0" id="industrySlider" 
+                               style="background: rgba(107,114,128,0.3);" oninput="updateInterventions()">
+                        <div class="impact-text" id="industryImpact">Impact: -0 AQI</div>
+                    </div>
+
+                   
+                    <div class="control-group">
+                        <div class="control-header">
+                            <div class="control-label">
+                                <span>☁️</span>
+                                <span>Weather Mitigation</span>
+                            </div>
+                            <span class="control-value" style="color: #06b6d4;" id="weatherValue">0%</span>
+                        </div>
+                        <input type="range" min="0" max="100" value="0" id="weatherSlider" 
+                               style="background: rgba(6,182,212,0.3);" oninput="updateInterventions()">
+                        <div class="impact-text" id="weatherImpact">Impact: -0 AQI</div>
+                    </div>
+
+                   
+                    <div class="impact-summary">
+                        <h3>💡 Projected Impact</h3>
+                        <p id="summaryText">AQI reduction: <strong style="color: #ef4444;">287</strong> → <strong style="color: #10b981;">223</strong> <span style="color: #10b981; font-weight: 700;">(22.3% improvement)</span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const baselineAQI = 287;
+        let interventions = { stubble: 0, traffic: 0, industry: 0, weather: 0 };
+        let pieChart, lineChart;
+
+        function getAQIColor(aqi) {
+            if (aqi <= 50) return '#10b981';
+            if (aqi <= 100) return '#f59e0b';
+            if (aqi <= 200) return '#f97316';
+            if (aqi <= 300) return '#ef4444';
+            return '#a855f7';
+        }
+
+        function calculateAQI() {
+            const stubbleReduction = (interventions.stubble / 100) * 0.35 * baselineAQI;
+            const trafficReduction = (interventions.traffic / 100) * 0.28 * baselineAQI;
+            const industryReduction = (interventions.industry / 100) * 0.22 * baselineAQI;
+            const weatherImpact = (interventions.weather / 100) * 0.15 * baselineAQI;
+            return Math.max(50, Math.round(baselineAQI - stubbleReduction - trafficReduction - industryReduction - weatherImpact));
+        }
+
+        function updateInterventions() {
+            interventions.stubble = parseInt(document.getElementById('stubbleSlider').value);
+            interventions.traffic = parseInt(document.getElementById('trafficSlider').value);
+            interventions.industry = parseInt(document.getElementById('industrySlider').value);
+            interventions.weather = parseInt(document.getElementById('weatherSlider').value);
+
+            document.getElementById('stubbleValue').textContent = interventions.stubble + '%';
+            document.getElementById('trafficValue').textContent = interventions.traffic + '%';
+            document.getElementById('industryValue').textContent = interventions.industry + '%';
+            document.getElementById('weatherValue').textContent = interventions.weather + '%';
+
+            document.getElementById('stubbleImpact').textContent = 'Impact: -' + Math.round(interventions.stubble * 0.35 * 0.01 * baselineAQI) + ' AQI';
+            document.getElementById('trafficImpact').textContent = 'Impact: -' + Math.round(interventions.traffic * 0.28 * 0.01 * baselineAQI) + ' AQI';
+            document.getElementById('industryImpact').textContent = 'Impact: -' + Math.round(interventions.industry * 0.22 * 0.01 * baselineAQI) + ' AQI';
+            document.getElementById('weatherImpact').textContent = 'Impact: -' + Math.round(interventions.weather * 0.15 * 0.01 * baselineAQI) + ' AQI';
+
+            const currentAQI = calculateAQI();
+            document.getElementById('currentAQI').textContent = currentAQI;
+            document.getElementById('currentAQI').style.color = getAQIColor(currentAQI);
+
+            const improvement = Math.round((baselineAQI - currentAQI) / baselineAQI * 100);
+            document.getElementById('summaryText').innerHTML = 
+                `AQI reduction: <strong style="color: #ef4444;">${baselineAQI}</strong> → <strong style="color: #10b981;">${currentAQI}</strong> <span style="color: #10b981; font-weight: 700;">(${improvement}% improvement)</span>`;
+
+            updateCharts();
+            updateZones();
+        }
+
+        function resetAll() {
+            document.getElementById('stubbleSlider').value = 0;
+            document.getElementById('trafficSlider').value = 0;
+            document.getElementById('industrySlider').value = 0;
+            document.getElementById('weatherSlider').value = 0;
+            updateInterventions();
+        }
+
+        function updateZones() {
+            const zones = [
+                { id: 'zone1', base: 342, factors: ['stubble', 'traffic'] },
+                { id: 'zone2', base: 265, factors: ['traffic'] },
+                { id: 'zone3', base: 198, factors: ['traffic', 'industry'] },
+                { id: 'zone4', base: 289, factors: ['stubble'] },
+                { id: 'zone5', base: 312, factors: ['traffic', 'industry'] }
+            ];
+
+            zones.forEach(zone => {
+                let reduction = 0;
+                zone.factors.forEach(factor => {
+                    reduction += interventions[factor] / (zone.factors.length * 100);
+                });
+                const newAQI = Math.round(zone.base * (1 - reduction));
+                const circle = document.querySelector(`#${zone.id} .zone-circle`);
+                circle.textContent = newAQI;
+                circle.style.background = getAQIColor(newAQI);
+            });
+        }
+
+        function updateCharts() {
+           
+            const baseline = { stubble: 35, traffic: 28, industry: 22, weather: 15 };
+            const pieData = [
+                baseline.stubble * (1 - interventions.stubble / 100),
+                baseline.traffic * (1 - interventions.traffic / 100),
+                baseline.industry * (1 - interventions.industry / 100),
+                baseline.weather * (1 - interventions.weather / 100)
+            ];
+            pieChart.data.datasets[0].data = pieData;
+            pieChart.update();
+
+           
+            const currentAQI = calculateAQI();
+            const forecast = [];
+            for (let i = 0; i < 24; i += 3) {
+                const variance = Math.sin(i / 4) * 20;
+                forecast.push({
+                    current: Math.max(50, Math.round(baselineAQI + variance + (Math.random() - 0.5) * 15)),
+                    predicted: Math.max(50, Math.round(currentAQI + variance - 10))
+                });
+            }
+            lineChart.data.datasets[0].data = forecast.map(d => d.current);
+            lineChart.data.datasets[1].data = forecast.map(d => d.predicted);
+            lineChart.update();
+        }
+
+       
+        window.onload = function() {
+            
+            const pieCtx = document.getElementById('pieChart').getContext('2d');
+            pieChart = new Chart(pieCtx, {
+                type: 'pie',
+                data: {
+                    labels: ['Stubble Burning', 'Vehicular', 'Industrial', 'Weather'],
+                    datasets: [{
+                        data: [35, 28, 22, 15],
+                        backgroundColor: ['#f59e0b', '#3b82f6', '#6b7280', '#06b6d4']
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: 'white', font: { size: 12 } } },
+                        tooltip: { callbacks: { label: (context) => context.label + ': ' + context.parsed.toFixed(1) + '%' } }
+                    }
+                }
+            });
+
+           
+            const lineCtx = document.getElementById('lineChart').getContext('2d');
+            const hours = ['0:00', '3:00', '6:00', '9:00', '12:00', '15:00', '18:00', '21:00'];
+            lineChart = new Chart(lineCtx, {
+                type: 'line',
+                data: {
+                    labels: hours,
+                    datasets: [
+                        {
+                            label: 'Current Trend',
+                            data: [287, 295, 310, 298, 285, 290, 305, 295],
+                            borderColor: '#ef4444',
+                            backgroundColor: 'rgba(239,68,68,0.1)',
+                            tension: 0.4,
+                            borderWidth: 3
+                        },
+                        {
+                            label: 'With Interventions',
+                            data: [287, 285, 280, 275, 270, 268, 265, 270],
+                            borderColor: '#10b981',
+                            backgroundColor: 'rgba(16,185,129,0.1)',
+                            borderDash: [5, 5],
+                            tension: 0.4,
+                            borderWidth: 3
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: 'white', font: { size: 12 } } }
+                    },
+                    scales: {
+                        x: { ticks: { color: 'rgba(255,255,255,0.7)' }, grid: { color: 'rgba(255,255,255,0.1)' } },
+                        y: { ticks: { color: 'rgba(255,255,255,0.7)' }, grid: { color: 'rgba(255,255,255,0.1)' } }
+                    }
+                }
+            });
+
+            updateZones();
+        };
+    </script>
+</body>
+</html>
